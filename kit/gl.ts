@@ -8,9 +8,11 @@ declare global {
   interface HTMLCanvasElement {
     requestPaint?: () => void;
     updateElementGeometry?: (el: Element, options?: { canvasTransform?: DOMMatrixInit }) => void;
+    getElementImageDefaultSize?: (el: Element) => { width: number; height: number };
   }
   interface WebGL2RenderingContext {
     texElementImage2D?: (...args: unknown[]) => void;
+    texElementSubImage2D?: (target: number, level: number, x: number, y: number, el: Element) => void;
   }
 }
 
@@ -38,7 +40,8 @@ export function initGL(canvas: HTMLCanvasElement, opts: { float?: boolean } = {}
   const gl =
     canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false }) ??
     unsupported('This demo needs WebGL2.');
-  if (typeof gl.texElementImage2D !== 'function' || typeof canvas.requestPaint !== 'function') {
+  const canUpload = typeof gl.texElementImage2D === 'function' || currentApi(gl);
+  if (!canUpload || typeof canvas.requestPaint !== 'function') {
     unsupported('HTML-in-Canvas is not enabled in this browser.');
   }
   if (opts.float && !gl.getExtension('EXT_color_buffer_float')) {
@@ -100,23 +103,42 @@ export function makeTexture(gl: WebGL2RenderingContext, filter: number): WebGLTe
   return t;
 }
 
+/**
+ * True on builds with the current API (Chromium 157+): texElementSubImage2D into a texture sized by
+ * getElementImageDefaultSize, and a drawable child's CSS transform is part of its image.
+ */
+function currentApi(gl: WebGL2RenderingContext): boolean {
+  const canvas = gl.canvas as HTMLCanvasElement;
+  return typeof gl.texElementSubImage2D === 'function' && typeof canvas.getElementImageDefaultSize === 'function';
+}
+
 /** Uploads a canvas child's latest snapshot into `tex` (call from a `paint` listener). Row 0 is the element's top. */
 export function captureInto(gl: WebGL2RenderingContext, tex: WebGLTexture, el: Element): void {
   gl.bindTexture(gl.TEXTURE_2D, tex);
+  if (currentApi(gl)) {
+    // The default size can be fractional; round up so the whole image fits.
+    const size = (gl.canvas as HTMLCanvasElement).getElementImageDefaultSize!(el);
+    const w = Math.max(1, Math.ceil(size.width)),
+      h = Math.max(1, Math.ceil(size.height));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texElementSubImage2D!(gl.TEXTURE_2D, 0, 0, 0, el);
+    return;
+  }
+  // Older builds: texElementImage2D, with a 3-argument or a texImage2D-style signature.
   const upload = gl.texElementImage2D!;
   if (upload.length === 3) upload.call(gl, gl.TEXTURE_2D, gl.RGBA8, el);
   else upload.call(gl, gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
 }
 
 /**
- * Makes a canvas child hit-testable where it is drawn, at (x, y) CSS px in the canvas. Chromium needs
- * updateElementGeometry for hit testing but takes the position from the CSS transform, so set both. The capture is
- * unaffected by the transform.
+ * Makes a canvas child hit-testable where it is drawn, at (x, y) CSS px in the canvas, with updateElementGeometry.
+ * Older builds (Chromium 156 and earlier) also take the hit-test position from the CSS transform, so set that too
+ * there. Current builds draw the CSS transform into the element's image, so the transform must stay unset.
  */
 export function placeElement(canvas: HTMLCanvasElement, el: HTMLElement, x: number, y: number): void {
   const dpr = window.devicePixelRatio || 1;
   canvas.updateElementGeometry?.(el, { canvasTransform: new DOMMatrix().scale(dpr).translate(x, y) });
-  const move = `translate(${x}px, ${y}px)`;
+  const move = typeof canvas.getElementImageDefaultSize === 'function' ? '' : `translate(${x}px, ${y}px)`;
   if (el.style.transform !== move) el.style.transform = move;
 }
 

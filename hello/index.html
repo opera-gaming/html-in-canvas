@@ -48,9 +48,11 @@
       let clicks = 0;
       document.getElementById('count').onclick = (e) => (e.target.textContent = `Clicked ${++clicks} times`);
 
+      // Current builds (Chromium 157+) upload with texElementSubImage2D; older ones had texElementImage2D.
+      const currentApi = !!gl?.texElementSubImage2D && !!canvas.getElementImageDefaultSize;
       const why = !gl
         ? 'This demo needs WebGL2.'
-        : (!gl.texElementImage2D || !canvas.requestPaint) && 'Enable chrome://flags/#canvas-draw-element (or opera://flags/…) and relaunch.';
+        : (!(currentApi || gl.texElementImage2D) || !canvas.requestPaint) && 'Enable chrome://flags/#canvas-draw-element (or opera://flags/…) and relaunch.';
       if (why) {
         Object.assign(document.getElementById('unsupported'), { textContent: why, hidden: false });
         throw new Error(why);
@@ -111,9 +113,16 @@
       // The browser fires `paint` whenever the card's rendering changes; copy its latest snapshot into the texture.
       canvas.addEventListener('paint', () => {
         gl.bindTexture(gl.TEXTURE_2D, tex);
-        // Some builds take texImage2D's long argument list instead.
-        if (gl.texElementImage2D.length === 3) gl.texElementImage2D(gl.TEXTURE_2D, gl.RGBA8, card);
-        else gl.texElementImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, card);
+        if (currentApi) {
+          // Size the texture to the card's image (rounded up: it can be fractional), then copy the card into it.
+          const { width, height } = canvas.getElementImageDefaultSize(card);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, Math.ceil(width), Math.ceil(height), 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, card);
+        } else if (gl.texElementImage2D.length === 3) {
+          gl.texElementImage2D(gl.TEXTURE_2D, gl.RGBA8, card); // older builds
+        } else {
+          gl.texElementImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, card); // oldest builds
+        }
       });
 
       const PAD = 20;
@@ -124,9 +133,10 @@
         canvas.height = Math.round(canvas.clientHeight * dpr);
         x = Math.round((canvas.clientWidth - card.offsetWidth) / 2);
         y = Math.round((canvas.clientHeight - card.offsetHeight) / 2);
-        // Tell the browser where the card is drawn so clicks and focus land on it.
+        // Tell the browser where the card is drawn so clicks and focus land on it. Older builds also need the CSS
+        // transform for that; current ones draw it into the card's image, so leave it unset there.
         canvas.updateElementGeometry?.(card, { canvasTransform: new DOMMatrix().scale(dpr).translate(x, y) });
-        card.style.transform = `translate(${x}px, ${y}px)`;
+        if (!currentApi) card.style.transform = `translate(${x}px, ${y}px)`;
         canvas.requestPaint();
       }
 

@@ -31,7 +31,7 @@ export const FEATURES: { icon: string; title: string; text: string }[] = [
   {
     icon: 'gpu',
     title: 'Straight to the GPU',
-    text: 'copyElementImageToTexture and texElementImage2D upload HTML directly into WebGPU and WebGL textures. Wrap a form around a 3D model, or drive a bulldozer through a newspaper.',
+    text: 'drawElementImageToTexture and texElementSubImage2D upload HTML directly into WebGPU and WebGL textures. Wrap a form around a 3D model, or drive a bulldozer through a newspaper.',
   },
   {
     icon: 'a11y',
@@ -75,9 +75,9 @@ export const QUOTES: { text: string; name: string; role: string }[] = [
 
 export const RELEASE_NOTES: string[] = [
   'CanvasRenderingContext2D.drawElementImage() draws a canvas child with its whole subtree.',
-  'GPUQueue.copyElementImageToTexture() copies an element straight into a WebGPU texture.',
-  'WebGL texElementImage2D() and texElementSubImage2D() upload HTML into WebGL textures.',
-  'The layoutsubtree attribute lays out and hit-tests canvas children without showing them.',
+  'GPUQueue.drawElementImageToTexture() draws an element straight into a WebGPU texture.',
+  'WebGL texElementSubImage2D() uploads HTML into WebGL textures.',
+  '<canvas content="drawable"> lays out and hit-tests canvas children without showing them.',
   'The paint event and changedElements tell you which children need a redraw.',
   'canvas.requestPaint() asks for a paint event on the next frame.',
   'DevTools highlights drawn canvas children and shows their paint timings.',
@@ -120,9 +120,9 @@ export const CODE_SAMPLE = [
   'canvas.requestPaint();',
   '',
   '// Or upload straight into WebGPU',
-  'device.queue.copyElementImageToTexture(',
+  'device.queue.drawElementImageToTexture(',
   '  { source: card },',
-  '  { destination: { texture } });',
+  '  { texture });',
 ];
 
 /** One of the news section's feature stories built around a photo. */

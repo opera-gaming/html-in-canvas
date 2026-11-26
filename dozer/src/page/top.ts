@@ -254,7 +254,7 @@ function buildConfigure(): HTMLElement {
   );
   const checks = el('div', 'op-checks');
   checks.append(
-    choice('checkbox', 'op-c1', 'layoutsubtree', true),
+    choice('checkbox', 'op-c1', 'Drawable content', true),
     choice('checkbox', 'op-c2', 'Keep accessible fallback', true),
     choice('checkbox', 'op-c3', 'Forward input events', true),
     choice('checkbox', 'op-c4', 'Generate mipmaps'),

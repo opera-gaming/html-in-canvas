@@ -38,7 +38,10 @@ function hasFn(obj: object | null, name: string): boolean {
 export function detectCapabilities(env: CapabilityEnv): CapabilityReport {
   const webgpu = !!env.gpu;
   const captureStrategies: CaptureStrategy[] = [];
-  if (hasFn(env.queueProto, 'copyElementImageToTexture')) captureStrategies.push('gpu-copy');
+  // drawElementImageToTexture is the current name; copyElementImageToTexture is what older builds shipped.
+  if (hasFn(env.queueProto, 'drawElementImageToTexture') || hasFn(env.queueProto, 'copyElementImageToTexture')) {
+    captureStrategies.push('gpu-copy');
+  }
   if (hasFn(env.ctx2dProto, 'drawElementImage')) captureStrategies.push('2d-draw');
   const htmlInCanvas = captureStrategies[0] ?? null;
 

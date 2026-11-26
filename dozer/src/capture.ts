@@ -5,7 +5,9 @@
  * Two-pass capture of the page into GPU textures.
  *
  * API notes (Chromium):
- * - Both queue methods take two dictionaries; positional element arguments throw:
+ * - Current builds (Chromium 157+): queue.drawElementImageToTexture({ source, sourceX?, sourceY?, sourceWidth?,
+ *   sourceHeight? }, { texture, origin?, mipLevel?, premultipliedAlpha?, size? }). Older builds instead have
+ *   copyElementImageToTexture, with a nested destination. Both take two dictionaries; positional arguments throw:
  *     queue.copyElementImageToTexture({ source, sx?, sy?, swidth?, sheight? },
  *       { destination: { texture, origin?, mipLevel?, premultipliedAlpha?, ... }, width?, height? })
  *   The host canvas must hold a WebGPU context configured with the same device. Call inside a `paint` listener.
@@ -164,8 +166,15 @@ export function createCopier(
     if (!ctx) throw new Error('capture canvas has no webgpu context');
     ctx.configure({ device, format: navigator.gpu.getPreferredCanvasFormat(), alphaMode: 'premultiplied' });
     const queue = device.queue;
+    if (typeof queue.drawElementImageToTexture === 'function') {
+      return (texture) =>
+        queue.drawElementImageToTexture!(
+          { source: root },
+          { texture, premultipliedAlpha: true, size: [texture.width, texture.height] },
+        );
+    }
     if (typeof queue.copyElementImageToTexture !== 'function') {
-      throw new Error('GPUQueue.copyElementImageToTexture is unavailable');
+      throw new Error('GPUQueue has neither drawElementImageToTexture nor copyElementImageToTexture');
     }
     return (texture) =>
       queue.copyElementImageToTexture!(

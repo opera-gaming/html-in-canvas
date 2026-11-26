@@ -18,6 +18,15 @@ describe('detectCapabilities', () => {
       problems: [],
     });
   });
+  it('accepts the current drawElementImageToTexture name for the GPU path', () => {
+    const r = detectCapabilities({
+      gpu: {},
+      canvasProto,
+      queueProto: { drawElementImageToTexture() {} },
+      ctx2dProto: ctx2d,
+    });
+    expect(r.captureStrategies).toEqual(['gpu-copy', '2d-draw']);
+  });
   it('falls back to 2D drawElementImage', () => {
     const r = detectCapabilities({ gpu: {}, canvasProto, queueProto: {}, ctx2dProto: ctx2d });
     expect(r.htmlInCanvas).toBe('2d-draw');
