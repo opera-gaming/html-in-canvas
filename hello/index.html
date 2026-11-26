@@ -133,10 +133,14 @@
         canvas.height = Math.round(canvas.clientHeight * dpr);
         x = Math.round((canvas.clientWidth - card.offsetWidth) / 2);
         y = Math.round((canvas.clientHeight - card.offsetHeight) / 2);
-        // Tell the browser where the card is drawn so clicks and focus land on it. Older builds also need the CSS
-        // transform for that; current ones draw it into the card's image, so leave it unset there.
-        canvas.updateElementGeometry?.(card, { canvasTransform: new DOMMatrix().scale(dpr).translate(x, y) });
-        if (!currentApi) card.style.transform = `translate(${x}px, ${y}px)`;
+        // Tell the browser where the card is drawn so clicks and focus land on it. Current builds take this in CSS px
+        // and draw a CSS transform into the card's image; older builds want device px plus the CSS transform.
+        if (currentApi) {
+          canvas.updateElementGeometry(card, { canvasTransform: new DOMMatrix().translate(x, y) });
+        } else {
+          canvas.updateElementGeometry?.(card, { canvasTransform: new DOMMatrix().scale(dpr).translate(x, y) });
+          card.style.transform = `translate(${x}px, ${y}px)`;
+        }
         canvas.requestPaint();
       }
 

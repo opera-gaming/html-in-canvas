@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { installShim, markDrawable } from '../src/compat/htmlInCanvas';
+import { installShim, markDrawable, moveTransformToGeometry } from '../src/compat/htmlInCanvas';
 
 function fakeGl() {
   const calls: unknown[][] = [];
@@ -37,6 +37,49 @@ describe('installShim', () => {
     fn.call(gl, gl.TEXTURE_2D, gl.RGBA8, el);
     expect(calls[0]).toEqual(['texImage2D', gl.TEXTURE_2D, 0, gl.RGBA8, 640, 480, 0, gl.RGBA, gl.UNSIGNED_BYTE, null]);
     expect(calls[1]).toEqual(['texElementSubImage2D', gl.TEXTURE_2D, 0, 0, 0, el]);
+  });
+});
+
+describe('installShim with getElementImageDefaultSize', () => {
+  it('sizes the texture to the default image size, rounded up', () => {
+    const { gl, calls } = fakeGl();
+    (gl as unknown as { canvas: unknown }).canvas = { getElementImageDefaultSize: () => ({ width: 1280, height: 720.4 }) };
+    installShim(gl, 'texElementSubImage2D');
+    const el = document.createElement('div');
+    (gl.texElementImage2D as (...a: unknown[]) => void).call(gl, gl.TEXTURE_2D, gl.RGBA8, el);
+    expect(calls[0]).toEqual(['texImage2D', gl.TEXTURE_2D, 0, gl.RGBA8, 1280, 721, 0, gl.RGBA, gl.UNSIGNED_BYTE, null]);
+  });
+});
+
+describe('moveTransformToGeometry', () => {
+  it('moves the CSS transform into the canvas transform on current builds', () => {
+    // jsdom has no DOMMatrix.
+    vi.stubGlobal('DOMMatrix', class { constructor(readonly init: string) {} });
+    const updateElementGeometry = vi.fn();
+    const canvas = Object.assign(document.createElement('canvas'), {
+      getElementImageDefaultSize: () => ({ width: 1, height: 1 }),
+      updateElementGeometry,
+    });
+    const el = document.createElement('div');
+    el.style.transform = 'matrix(1, 0, 0, 1, 10, 20)';
+    moveTransformToGeometry(canvas, el);
+    expect(el.style.transform).toBe('');
+    expect(updateElementGeometry).toHaveBeenCalledTimes(1);
+    expect(updateElementGeometry.mock.calls[0]![1].canvasTransform.init).toBe('matrix(1, 0, 0, 1, 10, 20)');
+    // The same matrix again only clears the CSS transform.
+    el.style.transform = 'matrix(1, 0, 0, 1, 10, 20)';
+    moveTransformToGeometry(canvas, el);
+    expect(el.style.transform).toBe('');
+    expect(updateElementGeometry).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves older builds alone', () => {
+    const canvas = document.createElement('canvas');
+    const el = document.createElement('div');
+    el.style.transform = 'matrix(1, 0, 0, 1, 10, 20)';
+    moveTransformToGeometry(canvas, el);
+    expect(el.style.transform).toBe('matrix(1, 0, 0, 1, 10, 20)');
   });
 });
 

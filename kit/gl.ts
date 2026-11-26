@@ -132,13 +132,15 @@ export function captureInto(gl: WebGL2RenderingContext, tex: WebGLTexture, el: E
 
 /**
  * Makes a canvas child hit-testable where it is drawn, at (x, y) CSS px in the canvas, with updateElementGeometry.
- * Older builds (Chromium 156 and earlier) also take the hit-test position from the CSS transform, so set that too
- * there. Current builds draw the CSS transform into the element's image, so the transform must stay unset.
+ * Current builds (Chromium 157+) hit-test the canvasTransform in CSS px (a device-pixel scale moves the hit area away
+ * from the drawing on high-DPI screens), and draw the CSS transform into the element's image, so it must stay unset.
+ * Older builds (Chromium 156 and earlier) take the hit-test position from the CSS transform, so set that there.
  */
 export function placeElement(canvas: HTMLCanvasElement, el: HTMLElement, x: number, y: number): void {
-  const dpr = window.devicePixelRatio || 1;
+  const current = typeof canvas.getElementImageDefaultSize === 'function';
+  const dpr = current ? 1 : window.devicePixelRatio || 1;
   canvas.updateElementGeometry?.(el, { canvasTransform: new DOMMatrix().scale(dpr).translate(x, y) });
-  const move = typeof canvas.getElementImageDefaultSize === 'function' ? '' : `translate(${x}px, ${y}px)`;
+  const move = current ? '' : `translate(${x}px, ${y}px)`;
   if (el.style.transform !== move) el.style.transform = move;
 }
 

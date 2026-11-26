@@ -4,6 +4,7 @@
 import { HemisphereLight, MathUtils, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { InteractionManager } from 'three/addons/interaction/InteractionManager.js';
+import { moveTransformToGeometry } from './compat/htmlInCanvas';
 import { detectCapabilities } from './capabilities';
 import { showError, showUnsupported } from './ui/unsupported';
 import { createRenderer } from './app/createRenderer';
@@ -306,6 +307,7 @@ async function boot() {
     director.update(dt, now);
     music.update(dt);
     interactions.update();
+    for (const s of surfaces) moveTransformToGeometry(renderer.domElement, s.element);
     outline.width = outlineAnim.update(dt);
     const focusTarget = camera.position.distanceTo(focusPoint);
     dofFocus = dofFocus === null ? focusTarget : MathUtils.lerp(dofFocus, focusTarget, 1 - Math.exp(-dt / 400));
